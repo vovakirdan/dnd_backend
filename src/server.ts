@@ -5,7 +5,16 @@ import { currentSortedIds, getStateDTO, updateState, Limits } from "./state.js";
 import { computePage, parseIntParam, parseSortedIdsParam } from "./util.js";
 
 const app = express();
-app.use(cors());
+
+// Настройка CORS для production
+const corsOptions = {
+  origin: process.env.NODE_ENV === 'production' 
+    ? ['https://dndclient-vladimirkirdan.amvera.io'] // Разрешаем только production домен
+    : true, // В development разрешаем все
+  credentials: true
+};
+
+app.use(cors(corsOptions));
 app.use(express.json());
 
 /**
@@ -67,10 +76,12 @@ app.use((_req, res) => {
   res.status(404).json({ error: "Not found" });
 });
 
-const PORT = Number(process.env.PORT ?? 4000);
-app.listen(PORT, () => {
+const HOST = process.env.HOST ?? '0.0.0.0';
+const PORT = Number(process.env.PORT ?? 80);
+
+app.listen(PORT, HOST, () => {
   // eslint-disable-next-line no-console
-  console.log(`[server] Listening on http://localhost:${PORT}`);
+  console.log(`[server] Listening on http://${HOST}:${PORT}`);
   // eslint-disable-next-line no-console
   console.log(`[server] IDs range: ${Limits.MIN_ID}..${Limits.MAX_ID}, pageSize=${Limits.PAGE_SIZE}`);
 });

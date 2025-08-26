@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "node dist/server.js",
+    "start:prod": "NODE_ENV=production HOST=0.0.0.0 PORT=80 node dist/server.js",
     "build": "tsc"
   },
   "dependencies": {
