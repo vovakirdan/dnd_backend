@@ -1,0 +1,76 @@
+import express from "express";
+import cors from "cors";
+import { ItemsResponse, StateDTO } from "./types.js";
+import { currentSortedIds, getStateDTO, updateState, Limits } from "./state.js";
+import { computePage, parseIntParam, parseSortedIdsParam } from "./util.js";
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+/**
+ * GET /items
+ * Query:
+ *  - offset: number >= 0
+ *  - limit: number > 0
+ *  - search?: string
+ *  - sortedIds?: array (comma-separated or repeated) — optional override
+ */
+app.get("/items", (req, res) => {
+  try {
+    const offset = parseIntParam(req.query.offset, "offset", 0);
+    const limit = parseIntParam(req.query.limit, "limit", 1);
+    if (limit > 200) {
+      // guardrail (client uses 20); adjust if needed
+      return res.status(400).json({ error: "Limit too large" });
+    }
+
+    const search =
+      typeof req.query.search === "string" && req.query.search.length > 0
+        ? req.query.search
+        : undefined;
+
+    const override = parseSortedIdsParam(req.query.sortedIds);
+    const effectiveSorted = (override && override.length > 0)
+      ? override
+      : currentSortedIds();
+
+    const { page, total } = computePage(offset, limit, effectiveSorted, search);
+    const payload: ItemsResponse = { items: page, total };
+    res.json(payload);
+  } catch (e: any) {
+    res.status(400).json({ error: e.message ?? "Bad request" });
+  }
+});
+
+/** GET /state — returns { selectedIds: number[], sortedIds: number[] } */
+app.get("/state", (_req, res) => {
+  const dto = getStateDTO();
+  res.json(dto);
+});
+
+/**
+ * POST /state — updates selection and/or custom order.
+ * Body: { selectedIds?: number[], sortedIds?: number[] } (max 20 kept for order)
+ */
+app.post("/state", (req, res) => {
+  try {
+    const body = req.body as Partial<StateDTO>;
+    const updated = updateState(body);
+    res.json(updated);
+  } catch (e: any) {
+    res.status(400).json({ error: e.message ?? "Invalid payload" });
+  }
+});
+
+app.use((_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+
+const PORT = Number(process.env.PORT ?? 4000);
+app.listen(PORT, () => {
+  // eslint-disable-next-line no-console
+  console.log(`[server] Listening on http://localhost:${PORT}`);
+  // eslint-disable-next-line no-console
+  console.log(`[server] IDs range: ${Limits.MIN_ID}..${Limits.MAX_ID}, pageSize=${Limits.PAGE_SIZE}`);
+});
