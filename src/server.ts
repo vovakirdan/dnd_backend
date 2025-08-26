@@ -9,7 +9,11 @@ const app = express();
 // Настройка CORS для production
 const corsOptions = {
   origin: process.env.NODE_ENV === 'production' 
-    ? ['https://dndclient-vladimirkirdan.amvera.io', 'amvera-vladimirkirdan-run-dndclient'] // Разрешаем только production домен
+    ? [
+        'https://dndclient-vladimirkirdan.amvera.io', // Публичный домен клиента
+        'https://amvera-vladimirkirdan-run-dndclient', // Внутренний домен клиента (если есть)
+        'amvera-vladimirkirdan-run-dndclient' // Внутренний домен без .amvera.io
+      ]
     : true, // В development разрешаем все
   credentials: true
 };
