@@ -15,7 +15,9 @@ const corsOptions = {
         'amvera-vladimirkirdan-run-dndclient', // Внутренний домен без .amvera.io
         'amvera-vladimirkirdan-run-dndback', // Внутренний домен бэкенда
         'http://amvera-vladimirkirdan-run-dndback', // HTTP версия
-        'https://amvera-vladimirkirdan-run-dndback' // HTTPS версия
+        'https://amvera-vladimirkirdan-run-dndback', // HTTPS версия
+        'https://dndback-vladimirkirdan.amvera.io',
+        'http://dndback-vladimirkirdan.amvera.io'
       ]
     : true, // В development разрешаем все
   credentials: true
