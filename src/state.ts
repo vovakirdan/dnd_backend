@@ -6,7 +6,7 @@ const MAX_ID = 1_000_000;
 
 const state: ServerState = {
   selectedIds: new Set<number>(),
-  sortedIds: []
+  sortedByQuery: new Map<string, number[]>() // key = search context ("" for no search)
 };
 
 /** Validate an id is within [1..1_000_000] */
@@ -14,15 +14,23 @@ export function isValidId(id: number): boolean {
   return Number.isInteger(id) && id >= MIN_ID && id <= MAX_ID;
 }
 
-export function getStateDTO(): StateDTO {
+function normalizeContext(ctx?: string): string {
+  return typeof ctx === "string" ? ctx : "";
+}
+
+export function getStateDTO(context?: string): StateDTO {
+  const ctx = normalizeContext(context);
+  const sorted = state.sortedByQuery.get(ctx) ?? [];
   return {
     selectedIds: Array.from(state.selectedIds),
-    sortedIds: state.sortedIds.slice(0, MAX_CUSTOM_ORDER)
+    sortedIds: sorted.slice(0, MAX_CUSTOM_ORDER)
   };
 }
 
-/** Merge-update both fields if passed. */
-export function updateState(partial: Partial<StateDTO>): StateDTO {
+/** Update selection (global) and/or sortedIds for a given context (search string). */
+export function updateState(partial: Partial<StateDTO>, context?: string): StateDTO {
+  const ctx = normalizeContext(context);
+
   if (partial.selectedIds) {
     const nextSel = new Set<number>();
     for (const n of partial.selectedIds) {
@@ -44,17 +52,18 @@ export function updateState(partial: Partial<StateDTO>): StateDTO {
       if (!seen.has(n)) {
         seen.add(n);
         uniq.push(n);
+        if (uniq.length >= MAX_CUSTOM_ORDER) break;
       }
-      if (uniq.length >= MAX_CUSTOM_ORDER) break;
     }
-    state.sortedIds = uniq.slice(0, MAX_CUSTOM_ORDER);
+    state.sortedByQuery.set(ctx, uniq.slice(0, MAX_CUSTOM_ORDER));
   }
 
-  return getStateDTO();
+  return getStateDTO(ctx);
 }
 
-export function currentSortedIds(): number[] {
-  return state.sortedIds.slice(0, MAX_CUSTOM_ORDER);
+export function currentSortedIds(context?: string): number[] {
+  const ctx = normalizeContext(context);
+  return (state.sortedByQuery.get(ctx) ?? []).slice(0, MAX_CUSTOM_ORDER);
 }
 
 export const Limits = {

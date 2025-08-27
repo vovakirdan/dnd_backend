@@ -33,6 +33,8 @@ app.use(express.json());
  *  - limit: number > 0
  *  - search?: string
  *  - sortedIds?: array (comma-separated or repeated) — optional override
+ *
+ * ВАЖНО: контекст сортировки = строка поиска ('' если нет поиска).
  */
 app.get("/items", (req, res) => {
   try {
@@ -48,10 +50,11 @@ app.get("/items", (req, res) => {
         ? req.query.search
         : undefined;
 
+    const context = search ?? ""; // ключ для сортировки
     const override = parseSortedIdsParam(req.query.sortedIds);
     const effectiveSorted = (override && override.length > 0)
       ? override
-      : currentSortedIds();
+      : currentSortedIds(context);
 
     const { page, total } = computePage(offset, limit, effectiveSorted, search);
     const payload: ItemsResponse = { items: page, total };
@@ -61,20 +64,22 @@ app.get("/items", (req, res) => {
   }
 });
 
-/** GET /state — returns { selectedIds: number[], sortedIds: number[] } */
-app.get("/state", (_req, res) => {
-  const dto = getStateDTO();
+/** GET /state?context=<search> — возвращает состояние для данного контекста сортировки */
+app.get("/state", (req, res) => {
+  const context = typeof req.query.context === "string" ? req.query.context : "";
+  const dto = getStateDTO(context);
   res.json(dto);
 });
 
 /**
- * POST /state — updates selection and/or custom order.
- * Body: { selectedIds?: number[], sortedIds?: number[] } (max 20 kept for order)
+ * POST /state?context=<search> — обновляет selection (глобально) и/или sortedIds для переданного контекста
+ * Body: { selectedIds?: number[], sortedIds?: number[] } (max 20 для sortedIds)
  */
 app.post("/state", (req, res) => {
   try {
+    const context = typeof req.query.context === "string" ? req.query.context : "";
     const body = req.body as Partial<StateDTO>;
-    const updated = updateState(body);
+    const updated = updateState(body, context);
     res.json(updated);
   } catch (e: any) {
     res.status(400).json({ error: e.message ?? "Invalid payload" });

@@ -13,7 +13,7 @@ export function parseIntParam(v: unknown, name: string, min?: number): number {
   return n;
 }
 
-/** Parse sortedIds from query (?sortedIds=1,2,3 or ?sortedIds=1&sortedIds=2) */
+/** Parse sortedIds from query (?sortedIds=1,2,3 or repeated) */
 export function parseSortedIdsParam(input: unknown): number[] | undefined {
   if (input === undefined) return undefined;
   const out: number[] = [];
@@ -31,7 +31,7 @@ export function parseSortedIdsParam(input: unknown): number[] | undefined {
   } else {
     throw new Error("Invalid sortedIds format");
   }
-  // de-dup while preserving order; also cap to 20
+  // de-dup + cap 20
   const seen = new Set<number>();
   const uniq: number[] = [];
   for (const n of out) {
@@ -61,8 +61,7 @@ export function computePage(
   const sortedSet = new Set<number>(effectiveSorted);
 
   if (!hasSearch) {
-    // Optimized path w/o string filtering
-    const total = Limits.MAX_ID; // full range
+    const total = Limits.MAX_ID;
     const pageIds: number[] = [];
 
     const pref = effectiveSorted.filter(isValidId);
@@ -74,13 +73,10 @@ export function computePage(
       for (let i = 0; i < fromPrefix; i++) {
         pageIds.push(pref[offset + i]);
       }
-      if (pageIds.length === limit) {
-        return { page: pageIds.map(toItem), total };
+      const need = limit - fromPrefix;
+      if (need > 0) {
+        fillFromRestAscending(pageIds, need, 0, sortedSet);
       }
-      // Need to continue into the "rest"
-      const need = limit - pageIds.length;
-      const skipInRest = 0;
-      fillFromRestAscending(pageIds, need, skipInRest, sortedSet);
       return { page: pageIds.map(toItem), total };
     }
 
@@ -90,7 +86,7 @@ export function computePage(
     return { page: pageIds.map(toItem), total };
   }
 
-  // With search: we must enumerate
+  // With search
   const needle = String(search);
   const pageIds: number[] = [];
 
@@ -128,7 +124,7 @@ function toItem(id: number): Item {
   return { id, label: String(id) };
 }
 
-/** Fill from natural ascending order, skipping any ids in `sortedSet`. */
+/** Fill from natural ascending order, skipping any ids in `sortedSet`. Adds exactly `need` items. */
 function fillFromRestAscending(
   pageIds: number[],
   need: number,
@@ -137,21 +133,17 @@ function fillFromRestAscending(
 ) {
   // We must "skipRest" eligible ids first, then push "need" ids.
   let skipped = 0;
+  let added = 0;
   for (let id = Limits.MIN_ID; id <= Limits.MAX_ID; id++) {
     if (sortedSet.has(id)) continue;
-    if (skipped < skipRest) {
-      skipped++;
-      continue;
-    }
+    if (skipped < skipRest) { skipped++; continue; }
     pageIds.push(id);
-    if (pageIds.length >= need + (pageIds.length - need)) {
-      // no-op; we track count differently below
-    }
-    if (pageIds.length >= need) break;
+    added++;
+    if (added >= need) break;
   }
 }
 
-/** Fill from ascending ids that contain `needle` and are not excluded. */
+/** Fill from ascending ids that contain `needle` and are not excluded. Adds exactly `need` items. */
 function fillFromRestAscendingSearch(
   pageIds: number[],
   need: number,
@@ -160,20 +152,17 @@ function fillFromRestAscendingSearch(
   needle: string
 ) {
   let skipped = 0;
+  let added = 0;
   for (let id = Limits.MIN_ID; id <= Limits.MAX_ID; id++) {
     if (excluded.has(id)) continue;
     if (!String(id).includes(needle)) continue;
-
-    if (skipped < skip) {
-      skipped++;
-      continue;
-    }
+    if (skipped < skip) { skipped++; continue; }
     pageIds.push(id);
-    if (pageIds.length >= need) break;
+    added++;
+    if (added >= need) break;
   }
 }
 
-/** Count how many ids in [1..N] contain the substring. (Simple scan; OK for test task.) */
 function countSearchUniverse(needle: string): number {
   let total = 0;
   for (let id = Limits.MIN_ID; id <= Limits.MAX_ID; id++) {

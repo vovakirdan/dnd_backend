@@ -4,8 +4,8 @@ export type Item = {
 };
 
 export type ServerState = {
-  selectedIds: Set<number>;  // chosen by user
-  sortedIds: number[];       // custom order, max 20
+  selectedIds: Set<number>;              // global selection
+  sortedByQuery: Map<string, number[]>;  // per-search custom order, max 20 per key
 };
 
 export type StateDTO = {
